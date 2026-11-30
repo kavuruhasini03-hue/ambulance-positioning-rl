@@ -844,6 +844,14 @@ return-home's 7.98 min.
 
 \subsection{Limitations}
 
+\textit{Synthetic demand and service times.}
+Our proposal planned to fit call rates and service times to the NYC EMS
+dataset~\cite{nycems}, but we used synthetic demand patterns and a
+first-guess lognormal service time (mean 35~min, CV~0.5) instead, so we
+could control hotspot locations and keep training runs fast on CPU.
+The script \texttt{process\_nyc.py} is included in the repository so
+this fitting step can be done in future work.
+
 \textit{Simplified dynamics.}
 The simulator uses Manhattan travel on a grid, synthetic demand, and no
 hospital locations.

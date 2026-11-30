@@ -2,7 +2,7 @@
 
 **Team:** Hasini Kavuru, Akati Satvika Reddy  
 **Course:** CSCE 642 Deep Reinforcement Learning, Texas A&M University  
-**Report:** [REPORT LINK: TO BE FILLED IN]  
+**Report:** [`report/main.tex`](report/main.tex) (compiled PDF submitted on Canvas)  
 **Video:** [VIDEO LINK TBD]
 
 > **AI assistance.** The project idea, problem formulation, and proposal are the team's own
@@ -144,7 +144,7 @@ Main city: **100-dimensional** observation (68 without station features).
 | Parameter | Value | How chosen |
 |---|---|---|
 | Speed, dispatch delay | 0.5 cells/min, 1 min | First guess (~30 km/h, 1 km cells) |
-| Service time | Lognormal, mean 35 min, CV 0.5 | Placeholder; nyc config fits from data |
+| Service time | Lognormal, mean 35 min, CV 0.5 | Reasonable first guess (not fitted to data); `nyc` config can fit from real data but was not used in reported experiments; fitting to real data is future work |
 | Response threshold / late penalty | 8 min / 10 per late call | First guess |
 | Tiny city demand | West 0.2 calls/h, east 1.0 calls/h | Utilization ≈ 0.4 |
 | Main city demand | 2.0 calls/h total | At 3.3 calls/h only queueing mattered |

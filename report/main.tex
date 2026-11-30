@@ -269,9 +269,9 @@ unit.
 The simulator is event-driven: a priority queue holds four event types
 (call arrives, ambulance reaches the scene, service ends, ambulance
 reaches its station).
-Calls per zone per hour follow a Poisson process with rates calibrated
-to the NYC EMS dataset~\cite{nycems}; each call is placed uniformly
-within its zone.
+Calls per zone per hour follow a Poisson process with synthetic rates
+designed for each city (see Section~\ref{sec:setup}); each call is
+placed uniformly within its zone.
 The closest available ambulance is dispatched; one still driving to a
 station can be rerouted.
 If no ambulance is free, the call waits in a FIFO queue.
@@ -279,7 +279,8 @@ Travel time is Manhattan distance divided by speed (0.5 cells/min,
 $\approx$30 km/h), multiplied by a rush-hour factor (1.5$\times$
 during 07:00--09:00 and 16:00--19:00), plus a fixed 1-minute dispatch
 delay.
-Time on scene is lognormal (mean 35~min, CV 0.5).
+Time on scene is lognormal (mean 35~min, CV~0.5), a reasonable first
+guess; fitting these parameters to real data is future work.
 A decision point is triggered when service ends and the call queue is
 empty.
 
@@ -928,8 +929,11 @@ Libraries used: PyTorch (neural-network training),
 Gymnasium~\cite{towers2024} (environment interface),
 NumPy (numerical computations), Matplotlib (figures),
 and SciPy (statistics).
-NYC EMS data~\cite{nycems} is public and was processed solely to
-calibrate demand rates.
+The NYC EMS dataset~\cite{nycems} is public.
+We provide \texttt{scripts/process\_nyc.py}, which fits demand-shape
+and service-time parameters from the CSV; that \texttt{nyc} config was
+not used in the reported experiments.
+Fitting all simulator parameters to real data is future work.
 
 % ============================================================
 \section*{Acknowledgment}
@@ -964,7 +968,7 @@ Parameter & Value & How chosen \\
 \midrule
 Speed & 0.5 cells/min & First guess ($\approx$30 km/h, 1 km cells) \\
 Dispatch delay & 1 min & First guess \\
-Service time & Lognormal, mean 35 min, CV 0.5 & Placeholder; \texttt{nyc} config fits to data \\
+Service time & Lognormal, mean 35 min, CV 0.5 & Reasonable first guess (not fitted); \texttt{nyc} config can fit from real data but was not used in reported experiments \\
 Late penalty & 10 per call $>$8 min & First guess \\
 8-min threshold & 8 min & Standard EMS target \\
 Rush-hour factor & 1.5$\times$ & First guess \\

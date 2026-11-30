@@ -1,0 +1,1024 @@
+% ============================================================
+%  main.tex  --  CSCE-642 Final Report (IEEE Conference Format)
+%  Compile: pdflatex main && bibtex main && pdflatex main && pdflatex main
+% ============================================================
+\documentclass[conference]{IEEEtran}
+
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{url}
+\usepackage{microtype}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage[caption=false,font=footnotesize]{subfig}
+\usepackage{cite}
+\usepackage[colorlinks=true,linkcolor=black,citecolor=black,urlcolor=blue]{hyperref}
+
+% ============================================================
+%  FILL IN BEFORE SUBMISSION  (one copy per team member)
+% ============================================================
+\newcommand{\TITLE}{Smarter Ambulance Positioning with Reinforcement Learning}
+\newcommand{\MEMBERNAME}{[NAME: TO BE FILLED IN]}
+\newcommand{\MEMBERUIN}{[UIN: TO BE FILLED IN]}
+\newcommand{\MEMBEREMAIL}{[EMAIL: TO BE FILLED IN]}
+\newcommand{\PARTNERNAME}{[PARTNER NAME: TO BE FILLED IN]}
+\newcommand{\PARTNERUIN}{[PARTNER UIN: TO BE FILLED IN]}
+\newcommand{\PARTNEREMAIL}{[PARTNER EMAIL: TO BE FILLED IN]}
+\newcommand{\GITHUBLINK}{[GITHUB LINK: TO BE FILLED IN]}
+\newcommand{\VIDEOLINK}{\textbf{[VIDEO LINK TBD]}}
+% ============================================================
+
+\title{\TITLE}
+
+\author{%
+  \IEEEauthorblockN{\MEMBERNAME}
+  \IEEEauthorblockA{Department of Computer Science\\
+    and Engineering\\
+    Texas A\&M University\\
+    College Station, TX, USA\\
+    UIN: \MEMBERUIN\\
+    \MEMBEREMAIL}
+  \and
+  \IEEEauthorblockN{\PARTNERNAME}
+  \IEEEauthorblockA{Department of Computer Science\\
+    and Engineering\\
+    Texas A\&M University\\
+    College Station, TX, USA\\
+    UIN: \PARTNERUIN\\
+    \PARTNEREMAIL}
+}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+When an ambulance finishes a call, where should it wait next?
+Sending it back to its home station is simple but often leaves
+parts of the city uncovered.
+We study this ambulance redeployment problem as a semi-Markov
+decision process and train three reinforcement learning agents:
+tabular SMDP Q-learning, Double DQN, and PPO with generalized
+advantage estimation (GAE).
+We test on three synthetic grid cities using common random numbers
+so every method faces the same simulated days.
+On a small five-by-five city, tabular Q-learning beats the max-coverage
+heuristic by $0.12 \pm 0.07$ minutes.
+On a larger ten-by-ten city, PPO with a coverage bonus reaches
+$8.28 \pm 0.07$ minutes mean response time, statistically tied with
+max coverage ($+0.07 \pm 0.10$ min, 95\% CI includes zero), and about
+one minute faster than the return-home baseline.
+Per-station coverage features from Maxwell et al.~\cite{maxwell2010}
+are the single biggest factor: removing them raises mean response time
+by 0.54 minutes.
+Scaling to a twenty-by-twenty city is harder than expected; even after
+1.5 million training steps, PPO is $1.55 \pm 0.11$ minutes behind max
+coverage.
+GitHub: \url{\GITHUBLINK}.
+Presentation Video: \VIDEOLINK.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Deep Reinforcement Learning, Semi-Markov Decision Process, Proximal
+Policy Optimization, Ambulance Redeployment, Emergency Medical Services,
+Reward Shaping
+\end{IEEEkeywords}
+
+% ============================================================
+\section{Introduction}
+\label{sec:intro}
+% ============================================================
+
+\subsection{Motivation and Problem Statement}
+
+Cardiac arrest, stroke, and severe trauma are time-critical.
+Every extra minute before an ambulance arrives lowers a patient's chance
+of survival, so emergency medical services (EMS) have spent decades
+trying to reduce response times.
+Most EMS systems use a simple rule: after finishing a call, send the
+ambulance back to its home station.
+This is predictable and fair to crews, but it ignores the state of the
+rest of the city.
+If three ambulances are already busy on the east side of town and one
+just became free, sending it west may leave the east side uncovered for
+the next 20 minutes.
+
+The problem of choosing where to position ambulances proactively is called
+\emph{redeployment}.
+Classical operations research methods~\cite{church1974,brotcorne2003}
+compute good static placements but do not adapt to calls happening in
+real time.
+Approximate dynamic programming (ADP)~\cite{maxwell2010} handles the
+sequential nature but requires a carefully crafted basis function and
+an enumerable state space.
+More recently, Ji et al.~\cite{ji2019} showed that deep RL can learn
+redeployment policies directly from simulated experience.
+
+This project asks: can standard deep RL algorithms, trained on a simple
+grid simulator, match or beat a greedy max-coverage heuristic?
+We built an event-driven simulator as a Gymnasium
+environment~\cite{towers2024} and implemented tabular Q-learning,
+Double DQN~\cite{mnih2015,hasselt2016}, and PPO~\cite{schulman2017}
+in PyTorch.
+We also tested multi-agent PPO, a coverage bonus, fairness-weighted
+rewards, and policy robustness under unexpected demand surges.
+The problem fits naturally into the SMDP framework~\cite{bradtke1995,sutton1999}:
+decisions happen at irregular intervals and the right choice depends on
+the full city state.
+
+\subsection{Research Questions}
+
+Our experiments are designed to answer the following questions.
+\begin{itemize}
+  \item[\textbf{RQ1}] Can RL match or beat the greedy max-coverage
+    heuristic on mean response time?
+  \item[\textbf{RQ2}] Do per-station coverage features substantially
+    improve RL policy performance?
+  \item[\textbf{RQ3}] Does a coverage-augmented reward close the gap to
+    max coverage?
+  \item[\textbf{RQ4}] Can a fairness-weighted reward reliably reduce the
+    zone response-time gap?
+  \item[\textbf{RQ5}] Does PPO scale to a 20$\times$20 city within a
+    practical training budget?
+\end{itemize}
+
+\subsection{Contributions}
+
+\begin{enumerate}
+  \item \textbf{Event-driven SMDP simulator.}
+    We built a fully open-source grid simulator with realistic demand,
+    rush-hour traffic, lognormal service times, and a FIFO queue, wrapped
+    as a Gymnasium environment.
+  \item \textbf{Multi-algorithm comparison.}
+    Tabular Q-learning statistically beats max coverage on the tiny city
+    ($-0.12 \pm 0.07$ min). PPO with a coverage bonus is statistically
+    tied with max coverage on the main city ($+0.07 \pm 0.10$ min).
+  \item \textbf{Station feature ablation (RQ2).}
+    Per-station coverage features from Maxwell et al.~\cite{maxwell2010}
+    produce the largest single improvement: 0.54 min, larger than any
+    algorithm choice.
+  \item \textbf{Reward shaping analysis (RQ3, RQ4).}
+    The coverage bonus closes the gap to max coverage; a fairness reward
+    fails to consistently reduce the zone gap due to metric noise at
+    realistic call volumes.
+  \item \textbf{Demand-shift analysis.}
+    Under unexpected zone surges, return-home outperforms all learned
+    methods because its fixed deployment structure keeps an ambulance
+    inside the quiet zone.
+\end{enumerate}
+
+% ============================================================
+\section{Related Work}
+\label{sec:related}
+% ============================================================
+
+\subsubsection{Ambulance Location and Redeployment}
+The maximal covering location problem~\cite{church1974} finds the set
+of station placements that covers the most demand within a fixed response
+time.
+Our max-coverage baseline applies this idea greedily at every decision
+point.
+Brotcorne et al.~\cite{brotcorne2003} survey static and dynamic location
+models; Gendreau et al.~\cite{gendreau2001} propose a parallel tabu
+search heuristic for real-time relocation.
+Maxwell et al.~\cite{maxwell2010} use ADP for the same sequential
+redeployment problem and represent the value function as a linear
+combination of coverage-based features that we adopt as station features
+in our observation.
+The connection between ADP and dynamic programming~\cite{sutton2018}
+motivates our switch to sample-based learning: the transition model is
+too large to enumerate.
+
+\subsubsection{Deep RL for Redeployment}
+Ji et al.~\cite{ji2019} train a deep Q-network on real GPS traces from
+ambulances in Chengdu and show improvements over static placement.
+Our setup differs: we use a custom simulator rather than real GPS data,
+compare several algorithm families in controlled ablations, and study
+the effect of observation design and reward shaping.
+
+\subsubsection{RL Algorithms}
+Tabular Q-learning~\cite{watkins1992,sutton2018} provides our baseline
+learned method on the small city.
+Double DQN~\cite{hasselt2016} adds a replay buffer and separates action
+selection from value estimation to reduce overestimation~\cite{mnih2015}.
+PPO~\cite{schulman2017} is our main deep method; its clipped surrogate
+objective comes from TRPO~\cite{schulman2015}, and we use
+GAE~\cite{schulman2016} for advantage estimation.
+The entropy coefficient ablation was motivated by SAC~\cite{haarnoja2018},
+where entropy regularization encourages exploration.
+We compare the shared single-network approach with independent per-ambulance
+actors following the framework of Tan~\cite{tan1993}.
+The SMDP formulation~\cite{bradtke1995,sutton1999} extends standard MDPs
+to irregular decision intervals.
+
+% ============================================================
+\section{Methodology}
+\label{sec:methods}
+% ============================================================
+
+\subsection{Problem Formulation}
+
+\subsubsection{Sequential Decision Making}
+Each positioning decision changes which parts of the city are covered,
+and that affects which ambulance handles the next call.
+The consequences are delayed: moving a vehicle across town at 4~pm only
+pays off if a call arrives there 30--60~minutes later.
+Decisions do not happen at fixed times; they happen whenever an ambulance
+becomes free after a call.
+
+\subsubsection{Semi-MDP Formulation and Discounting}
+We model redeployment as a semi-Markov decision process
+(SMDP)~\cite{bradtke1995,sutton1999} and discount by $\gamma^\tau$,
+where $\tau$ is the number of elapsed minutes and $\gamma = 0.995$
+per minute.
+This is grounded in the MDP framework of Sutton and
+Barto~\cite{sutton2018} (Ch.~3).
+
+\subsubsection{State Space}
+At each decision point the agent sees a fixed-length observation vector.
+For each ambulance, the vector contains the current cell or destination
+(row and column, normalized to $[0,1]$), a one-hot status encoding
+(idle, en route to call, on scene, returning to station), and an
+estimate of time until free computed from the mean service time.
+Two values encode time of day as $(\sin(2\pi h/24),\cos(2\pi h/24))$
+so midnight and 23:59 appear close together, and a per-zone call count
+over the past hour captures recent demand patterns.
+A one-hot flag marks which ambulance is being repositioned.
+
+We also include per-station coverage features following Maxwell et
+al.~\cite{maxwell2010}.
+For each station, these give the travel time from the ambulance being
+moved, the share of this hour's and next hour's city-wide demand that
+the station would newly cover if occupied, and the number of idle
+ambulances already waiting there.
+With station features the main-city observation has 100 components;
+without them (the \textit{raw observation} ablation) it has 68.
+Sutton and Barto~\cite{sutton2018} (Ch.~9--10) argue that feature design
+matters as much as algorithm choice for function approximation, and our
+results bear this out.
+
+\subsubsection{Action Space}
+At each decision point the agent picks a station index from the set of
+$N_s$ stations.
+One shared policy controls all ambulances in turn.
+Dispatch, the decision of which ambulance to send to an incoming call,
+is handled by a fixed greedy rule: always send the closest available
+unit.
+
+\subsubsection{Transition Dynamics}
+The simulator is event-driven: a priority queue holds four event types
+(call arrives, ambulance reaches the scene, service ends, ambulance
+reaches its station).
+Calls per zone per hour follow a Poisson process with rates calibrated
+to the NYC EMS dataset~\cite{nycems}; each call is placed uniformly
+within its zone.
+The closest available ambulance is dispatched; one still driving to a
+station can be rerouted.
+If no ambulance is free, the call waits in a FIFO queue.
+Travel time is Manhattan distance divided by speed (0.5 cells/min,
+$\approx$30 km/h), multiplied by a rush-hour factor (1.5$\times$
+during 07:00--09:00 and 16:00--19:00), plus a fixed 1-minute dispatch
+delay.
+Time on scene is lognormal (mean 35~min, CV 0.5).
+A decision point is triggered when service ends and the call queue is
+empty.
+
+\subsubsection{Reward Function}
+For the calls answered between two consecutive decisions:
+\begin{equation}
+  r = \bigl(-\textstyle\sum_i t_i
+        - 10 \cdot |\{i : t_i > 8\}|
+        + \lambda_c \cdot \text{coverage}\bigr) \times 0.1,
+  \label{eq:reward}
+\end{equation}
+where $t_i$ is the response time of call $i$ in minutes.
+The penalty of 10 per call slower than 8 minutes (a standard EMS target)
+was our first guess and was not tuned.
+The coverage term ($\lambda_c = 5$, also first guess) is the fraction
+of city-wide demand that has an idle ambulance within 8 minutes immediately
+after the decision; it gives the agent a dense, immediate signal to
+complement the delayed response-time rewards.
+The factor 0.1 is a reward scale for numerical stability.
+
+\subsubsection{Episode Definition}
+One episode is one simulated day ($\approx$115 calls on the main city).
+An episode ends when every call has been reached.
+Test days use seeds 0--99; validation days use seeds 500,000--500,009;
+training days use seeds 1,000,000 and above.
+Fixed seeds for the held-out sets mean every policy faces the same calls,
+enabling paired comparisons~\cite{sutton2018}.
+
+\subsection{Baselines}
+
+We compare all learned methods against three rules that use no learning.
+\textbf{Return home} sends each ambulance back to its pre-assigned home
+station after every call, the same rule most real EMS systems follow.
+\textbf{Nearest station} sends the ambulance to whatever station is
+closest to where the call ended.
+\textbf{Max coverage} sends the ambulance to the station that would add
+the most newly covered demand, computed greedily following Church and
+ReVelle~\cite{church1974} and breaking ties by distance.
+Max coverage is the hardest baseline to beat and is our main point of
+comparison.
+
+\subsection{Learning Methods}
+
+\subsubsection{Tabular SMDP Q-Learning}
+On the tiny city the state space is small enough for tabular
+Q-learning~\cite{watkins1992,sutton2018}.
+We discretize ambulance positions, statuses, and estimated time-until-free
+into a compact state.
+The update is the SMDP extension of Q-learning~\cite{bradtke1995}:
+\begin{equation*}
+  Q(s,a) \leftarrow Q(s,a) + \alpha_t
+    \bigl(r + \gamma^\tau \max_{a'} Q(s', a') - Q(s,a)\bigr),
+\end{equation*}
+where $\tau$ is the elapsed time in minutes and
+$\alpha_t = 1/n(s,a)^{0.7}$ decays with visit count.
+
+\subsubsection{SMDP Double DQN}
+For the main city we use Double DQN~\cite{hasselt2016} with an
+experience replay buffer and a target network updated every 2,000 steps.
+The network is a two-layer MLP (256 hidden units, ReLU activations).
+Training uses $\varepsilon$-greedy exploration with $\varepsilon$
+annealed from 1 to 0.05 over the first 30\% of training~\cite{mnih2015}.
+Separating the action-selection and value-estimation networks reduces
+overestimation bias.
+The SMDP discount $\gamma^\tau$ replaces the standard per-step $\gamma$.
+
+\subsubsection{SMDP PPO with GAE}
+PPO~\cite{schulman2017} is our main deep RL method.
+The actor and critic are separate two-layer MLPs (256 hidden units).
+The clipped surrogate objective from TRPO~\cite{schulman2015} keeps
+updates within a trust region.
+Advantages are estimated with GAE~\cite{schulman2016} ($\lambda=0.95$),
+the same mechanism as the $\lambda$-return~\cite{sutton2018} (Ch.~12).
+Rollouts of 2,048 steps are split into mini-batches of 256 for
+10 optimization epochs per update, all standard values
+from Schulman et al.~\cite{schulman2017}.
+
+\subsubsection{Multi-Agent Independent PPO}
+In the multi-agent variant, each ambulance has its own actor-critic
+network with the same architecture.
+Agent $i$'s SMDP transition runs from one of its own decisions to the
+next one; the reward is everything the team earned in between.
+This is the independent learners framework~\cite{tan1993}.
+We compare it with the shared single-network approach to test whether
+per-ambulance specialization helps.
+
+\subsection{Coverage and Fairness Rewards}
+
+Adding $\lambda_c \cdot \text{coverage}$ to the reward gives the agent
+an immediate signal after each decision.
+Coverage is the fraction of demand that has an idle ambulance within
+8 minutes, so it increases whenever the agent picks a well-placed station.
+This addresses delayed credit: response-time rewards arrive when calls
+are served, while coverage is known at once.
+
+The fairness-weighted reward re-weights each call by its zone:
+\begin{equation*}
+  r_{\text{fair}} = (1-w)\sum_i t_i + w\sum_i t_i\cdot\phi_z,
+\end{equation*}
+where $\phi_z = 1/(N_z\cdot\text{share}_z)$ is the inverse of zone $z$'s
+call share.
+At $w=1$ every zone contributes equally regardless of call volume.
+We try $w\in\{0.3,0.5,1.0\}$.
+
+% ============================================================
+\section{Experimental Setup}
+\label{sec:setup}
+% ============================================================
+
+\subsection{Cities}
+
+We evaluate on three synthetic grid cities of increasing size.
+
+The \textbf{tiny city} is a 5$\times$5 grid with 3 stations, 2 ambulances,
+and 2 zones: a low-demand west side (0.2 calls/h) and a high-demand
+east side (1.0 calls/h).
+Call rates are constant with no rush hour, so the tabular agent does not
+need time-of-day information.
+
+The \textbf{main city} is a 10$\times$10 grid with 8 stations,
+5 ambulances, and 16 zones.
+Demand follows a synthetic two-hotspot pattern: a midday peak near the
+city center and an evening peak in a residential area.
+We set the total rate to 2.0 calls/h after finding that 3.3 calls/h
+produced so much queueing that positioning decisions barely mattered.
+
+The \textbf{big city} is a 20$\times$20 grid with 20 stations,
+12 ambulances, and 16 zones.
+The demand shape is the same two-hotspot pattern stretched to the larger
+grid, and the rate is 4.8 calls/h, chosen to match the main city's
+ambulance utilization (2.0 $\times$ 12/5).
+
+\subsection{Evaluation Protocol}
+
+Each day's calls (arrival times, locations, service times) are drawn
+from a fixed seed in \texttt{env.reset(seed)}, giving every policy the
+same set of 100 test days (seeds 0--99).
+This common-random-numbers design allows paired per-day
+comparisons~\cite{sutton2018}.
+Learned methods are trained with 5 independent seeds (or 3 for early
+big-city runs) and report mean $\pm$ 95\% CI over seeds.
+Paired differences against max coverage are computed day by day and
+averaged over the 100 days; the 95\% CI is
+$\pm 1.96\hat{\sigma}/\sqrt{100}$.
+
+Our primary metric is mean response time in minutes.
+We also report the 90th-percentile response time (p90), the fraction of
+calls answered within 8 minutes, and the \emph{zone gap}
+($\max_z \bar{t}_z - \min_z \bar{t}_z$, where $\bar{t}_z$ is the mean
+response time for zone $z$).
+Paired differences are reported with sign: negative means faster than
+max coverage.
+
+\subsection{Compute}
+
+Training runs on CPU only (Google Colab and a laptop).
+From the training logs: 600k-step main-city PPO takes roughly 14 minutes
+per seed; 600k-step big-city PPO takes roughly 16 minutes; 1.5M-step
+big-city PPO takes roughly 40 minutes.
+
+% ============================================================
+\section{Results}
+\label{sec:results}
+% ============================================================
+
+\subsection{Tiny City}
+
+\begin{table}[t]
+\caption{Tiny City Test Results (100 Days).
+  Learned methods: mean $\pm$ 95\% CI over 5 seeds.
+  \textit{vs.\ max cov.}: paired per-day difference
+  (negative = faster than max coverage).}
+\label{tab:tiny}
+\centering
+\small
+\begin{tabular}{lrrrrc}
+\toprule
+Method & Mean & p90 & ${\leq}8$ & Gap & vs.\ max \\
+       & (min) & (min) & (\%) & (min) & (min) \\
+\midrule
+Return home   & 12.05 & 27.03 & 52.5 & 1.50 & $+1.66 \pm 0.13$ \\
+Nearest stn.  & 10.90 & 25.04 & 64.2 & 0.48 & $+0.52 \pm 0.09$ \\
+Max coverage  & 10.38 & 24.95 & 69.2 & 1.39 & n/a \\
+Tabular Q     & $10.25 \pm 0.02$ & 24.92 & 70.5 & 1.86 & $-0.12 \pm 0.07$ \\
+DQN           & $10.31 \pm 0.02$ & 24.87 & 70.1 & 1.75 & $-0.07 \pm 0.06$ \\
+PPO           & $10.33 \pm 0.03$ & 24.89 & 68.3 & 3.21 & $-0.04 \pm 0.11$ \\
+\bottomrule
+\multicolumn{6}{l}{\footnotesize n/a: max coverage is the reference.}
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:tiny} shows the tiny-city results.
+Tabular Q beats max coverage by $0.12 \pm 0.07$ min; the 95\% CI is
+$-0.19$ to $-0.05$ min, which excludes zero, so the difference is
+statistically significant.
+DQN is also faster than max coverage ($-0.07 \pm 0.06$ min;
+CI $-0.13$ to $-0.01$~min).
+PPO is statistically tied ($-0.04 \pm 0.11$ min; CI includes zero).
+
+The learning curve for tabular Q (Fig.~\ref{fig:tiny_learning} in
+Appendix~\ref{app:figures}) shows steady improvement up to about
+5,000 episodes before leveling off.
+The tiny city has constant demand rates and no time-of-day variation,
+which limits what a learned policy can exploit beyond the max-coverage
+rule.
+
+We also checked our PPO against Stable-Baselines3~\cite{raffin2021}
+on the tiny city.
+SB3 uses a fixed per-step discount $\gamma_\mathrm{step}=\gamma^{\bar\tau}$
+where $\bar\tau = 64$ min is the mean decision interval
+($\gamma_\mathrm{step} = 0.725$).
+SB3's three test-seed means are 10.28, 10.32, and 10.26 min
+(average 10.29 min); our PPO achieves $10.33 \pm 0.03$ min.
+The gap of 0.04 min is consistent with the discount approximation and
+confirms our implementation.
+
+\subsection{Main City}
+\label{sec:main}
+
+\begin{table}[t]
+\caption{Main City Test Results (100 Days).
+  Format as in Table~\ref{tab:tiny}.
+  \textit{PPO raw}: PPO without per-station features.
+  \textit{PPO fair}: fairness weight $w=1.0$.}
+\label{tab:main}
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrrrc}
+\toprule
+Method & Mean & p90 & ${\leq}8$ & Gap & vs.\ max \\
+       & (min) & (min) & (\%) & (min) & (min) \\
+\midrule
+Return home        & 9.28 & 17.00 & 51.6 & 3.88 & $+1.04 \pm 0.15$ \\
+Nearest stn.       & 9.41 & 17.00 & 51.2 & 2.01 & $+1.19 \pm 0.18$ \\
+Max coverage       & 8.22 & 15.00 & 61.8 & 5.69 & n/a \\
+\midrule
+DQN               & $8.71 \pm 0.05$ & 15.80 & 56.8 & 4.66 & $+0.50 \pm 0.11$ \\
+PPO               & $8.37 \pm 0.02$ & 15.00 & 59.8 & 5.71 & $+0.15 \pm 0.10$ \\
+DQN + coverage    & $8.40 \pm 0.01$ & 15.00 & 59.5 & 5.76 & $+0.18 \pm 0.10$ \\
+PPO + coverage    & $8.28 \pm 0.07$ & 15.00 & 61.1 & 6.03 & $+0.07 \pm 0.10$ \\
+PPO, raw obs.     & $8.91 \pm 0.03$ & 16.00 & 54.4 & 6.16 & $+0.70 \pm 0.13$ \\
+PPO + fairness    & $8.39 \pm 0.07$ & 15.00 & 60.0 & 5.97 & $+0.17 \pm 0.11$ \\
+Multi-agent PPO   & $8.41 \pm 0.08$ & 15.00 & 59.3 & 5.78 & $+0.21 \pm 0.14$ \\
+PPO, 1.2M steps   & $8.36 \pm 0.03$ & 15.00 & 60.3 & 5.49 & $+0.14 \pm 0.11$ \\
+PPO, ent.\ 0.003  & $8.38 \pm 0.06$ & 15.00 & 60.0 & 5.36 & $+0.17 \pm 0.11$ \\
+PPO fair $w$=0.3  & $8.41 \pm 0.06$ & 15.00 & 59.2 & 5.43 & $+0.19 \pm 0.10$ \\
+PPO fair $w$=0.5  & $8.36 \pm 0.03$ & 15.00 & 59.7 & 5.48 & $+0.15 \pm 0.10$ \\
+\bottomrule
+\multicolumn{6}{l}{\footnotesize n/a: max coverage is the reference.}
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{figures/learning_main.png}
+  \caption{Validation learning curves for the main city. Shaded bands
+    are $\pm$1 standard error across 5 seeds. PPO with the coverage
+    bonus converges to around 8.3 min, matching max coverage (dashed
+    line). PPO without station features (top) is 0.54 min worse at
+    convergence.}
+  \label{fig:learning_main}
+\end{figure}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{figures/paired_diff.png}
+  \caption{Paired difference vs.\ max coverage for each main-city method,
+    with 95\% confidence intervals. Methods marked $\ast$ have CIs
+    including zero (statistically tied). Hatched bars are ablations.}
+  \label{fig:paired_diff}
+\end{figure}
+
+Table~\ref{tab:main} shows the main-city results.
+Fig.~\ref{fig:learning_main} shows the validation learning curves
+and Fig.~\ref{fig:paired_diff} summarizes paired differences
+against max coverage.
+
+\textit{Best method.}
+PPO with the coverage bonus achieves $8.28 \pm 0.07$ min, a paired
+difference of $+0.07 \pm 0.10$ min versus max coverage (95\% CI:
+$-0.03$ to $+0.17$ min; the interval includes zero, so this is a
+statistical tie).
+All learned methods beat return-home and nearest-station by roughly
+1 minute.
+
+\textit{Station features.}
+The biggest single factor was not the choice of algorithm but the choice
+of observation.
+PPO without station features scores $8.91 \pm 0.03$ min, 0.54 min
+worse than PPO with features ($8.37 \pm 0.02$ min).
+Sutton and Barto~\cite{sutton2018} (Ch.~9) emphasize that feature design
+matters as much as algorithm choice, and this result is a clear example.
+
+\textit{Longer training.}
+Running PPO to 1.2 million steps reaches $8.36 \pm 0.03$ min,
+statistically indistinguishable from the 600k-step result.
+The validation curve had already plateaued by 600k steps.
+
+\textit{Entropy coefficient.}
+We tried entropy coefficients 0.001 and 0.003 (5 seeds each, 600k steps),
+selecting between them on validation days only.
+Entropy 0.003 had a lower validation mean (8.886 min vs.\ 9.029 min
+for 0.001) and was chosen.
+On the test set it reaches $8.38 \pm 0.06$ min, the same as the
+default 0.01.
+The entropy ablation was motivated by SAC~\cite{haarnoja2018}, where
+entropy regularization helps exploration; we did not see that benefit here.
+
+\textit{Multi-agent PPO.}
+Independent PPO with one actor-critic per ambulance achieves
+$8.41 \pm 0.08$ min.
+The confidence intervals over training seeds overlap with shared PPO
+($8.37 \pm 0.02$ min), so there is no evidence of improvement.
+This is consistent with Tan~\cite{tan1993}: cooperative independence
+offers no guarantee over a shared policy.
+
+\begin{figure*}[t]
+  \centering
+  \subfloat[Per-zone mean response time (min)]{%
+    \includegraphics[width=0.48\textwidth]{figures/zones_main.png}%
+    \label{fig:zones_main}}
+  \hfill
+  \subfloat[Station usage fraction by hour of day]{%
+    \includegraphics[width=0.48\textwidth]{figures/stations_main.png}%
+    \label{fig:stations_main}}
+  \caption{Main city, PPO + coverage bonus (seed 0). Left: mean response
+    time per zone (darker = slower); corner zones are hardest to cover.
+    Right: fraction of time each station holds an idle ambulance by hour.
+    Station 7 at cell (8,8) is almost never used by PPO or max coverage
+    under normal demand.}
+  \label{fig:main_spatial}
+\end{figure*}
+
+Figures~\ref{fig:zones_main} and~\ref{fig:stations_main} show the
+spatial patterns for PPO with the coverage bonus.
+Corner zones are slowest.
+Station 7 at cell (8,8) is almost never occupied by PPO or max coverage
+under normal demand, a point that matters for the shifted-conditions
+experiment.
+
+\subsection{Big City}
+
+\begin{table}[t]
+\caption{Big City Test Results (100 Days).
+  PPO (600k): 3 seeds. PPO (1.5M): 5 seeds.}
+\label{tab:big}
+\centering
+\small
+\begin{tabular}{lrrrrc}
+\toprule
+Method & Mean & p90 & ${\leq}8$ & Gap & vs.\ max \\
+       & (min) & (min) & (\%) & (min) & (min) \\
+\midrule
+Return home      & 10.54 & 19.00 & 41.6 &  6.29 & $+0.33 \pm 0.16$ \\
+Nearest stn.     & 11.42 & 21.00 & 37.6 &  4.54 & $+1.20 \pm 0.16$ \\
+Max coverage     & 10.20 & 19.00 & 45.9 &  9.95 & n/a \\
+PPO (600k)       & $12.35 \pm 0.26$ & 22.36 & 33.0 & 12.50 & $+2.16 \pm 0.10$ \\
+PPO (1.5M)       & $11.74 \pm 0.06$ & 21.15 & 35.9 & 10.01 & $+1.55 \pm 0.11$ \\
+\bottomrule
+\multicolumn{6}{l}{\footnotesize n/a: max coverage is the reference.}
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{figures/learning_big.png}
+  \caption{Validation learning curves for the big city. The 1.5M-step
+    run (blue) improves substantially over 600k steps (orange) but has
+    not fully converged.}
+  \label{fig:learning_big}
+\end{figure}
+
+Table~\ref{tab:big} and Fig.~\ref{fig:learning_big} show the big-city
+results.
+Extending training from 600k to 1.5 million steps improves PPO from
+$12.35 \pm 0.26$ min to $11.74 \pm 0.06$ min, but it is still
+$1.55 \pm 0.11$ min behind max coverage (95\% CI: $+1.44$ to
+$+1.66$ min; CI excludes zero).
+The validation curve had not fully converged at 1.5M steps, suggesting
+the agent needs more experience to generalize on the larger state and
+action spaces.
+
+\begin{figure*}[t]
+  \centering
+  \subfloat[Per-zone mean response time (min)]{%
+    \includegraphics[width=0.48\textwidth]{figures/zones_big.png}%
+    \label{fig:zones_big}}
+  \hfill
+  \subfloat[Station usage fraction by hour of day]{%
+    \includegraphics[width=0.48\textwidth]{figures/stations_big.png}%
+    \label{fig:stations_big}}
+  \caption{Big city, PPO (1.5M steps, seed 0). Corner zones again have
+    the slowest response times. Station usage is more spread out than
+    on the main city but the agent still concentrates idle ambulances
+    in the high-demand areas.}
+  \label{fig:big_spatial}
+\end{figure*}
+
+Figures~\ref{fig:zones_big} and~\ref{fig:stations_big} show the
+spatial patterns for the best big-city PPO run.
+
+\subsection{Shifted Conditions}
+
+\begin{table}[t]
+\caption{Shifted Conditions: main city with an unexpected demand surge
+  in zone~15 (station~7 at cell (8,8) lies inside it).
+  Each cell: city-wide mean / zone-15 mean response time (min).}
+\label{tab:shift}
+\centering
+\small
+\begin{tabular}{lccc}
+\toprule
+Method & Normal & 2$\times$ all day & 5$\times$ evening \\
+\midrule
+Return home   & 9.28~/~8.59  & 9.39~/~\textbf{7.98}  & 9.39~/~\textbf{9.00} \\
+Nearest stn.  & 9.41~/~10.38 & 9.65~/~10.48          & 9.53~/~10.72 \\
+Max coverage  & 8.22~/~10.84 & 8.54~/~11.34          & 8.39~/~11.18 \\
+DQN+cov       & 8.40~/~10.14 & 8.72~/~10.70          & 8.58~/~10.97 \\
+PPO           & 8.37~/~10.63 & 8.65~/~11.14          & 8.53~/~11.15 \\
+PPO+cov       & 8.28~/~10.68 & 8.57~/~11.21          & 8.46~/~11.16 \\
+PPO+fairness  & 8.39~/~10.12 & 8.70~/~10.57          & 8.55~/~10.69 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:shift} shows how each method handles an unexpected surge
+in zone~15, the quietest part of the city.
+Return-home has the lowest zone-15 response time under both surge
+scenarios: 7.98 min during the all-day doubling (versus 11.34 min for
+max coverage) and 9.00 min during the evening surge (versus 11.18 min).
+The reason is structural: station~7 at cell (8,8) lies inside zone~15,
+and return-home always sends the assigned ambulance back there.
+Max coverage and PPO learn to avoid station~7 under normal conditions
+because it covers low-demand territory, so when zone~15 demand spikes
+they have no ambulance nearby.
+Return-home's zone-15 advantage comes at a city-wide cost: its overall
+mean is about 1 minute worse than the learned methods under normal
+conditions.
+
+\subsection{Fairness Ablation}
+
+\begin{table}[t]
+\caption{Fairness Ablation on the Main City.
+  Val: validation-day results (10 days);
+  Test: test-day results (100 days).
+  Zone gap = slowest zone mean minus fastest zone mean.}
+\label{tab:fair}
+\centering
+\small
+\begin{tabular}{lrrrr}
+\toprule
+Method & Val mean & Val gap & Test mean & Test gap \\
+\midrule
+Plain PPO         & 8.81 & 4.57 & $8.37 \pm 0.02$ & 5.71 \\
+PPO fair $w$=0.3  & 9.02 & 5.68 & $8.41 \pm 0.06$ & 5.43 \\
+PPO fair $w$=0.5  & 9.09 & 5.42 & $8.36 \pm 0.03$ & 5.48 \\
+PPO fair $w$=1.0  & n/a  & n/a  & $8.39 \pm 0.07$ & 5.97 \\
+\bottomrule
+\multicolumn{5}{l}{\footnotesize n/a: $w$=1.0 not evaluated on validation days.}
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{figures/speed_fairness.png}
+  \caption{Speed-fairness scatter for the main city.
+    Lower mean response time is better ($x$-axis, left).
+    Lower zone gap is fairer ($y$-axis, down).
+    Learned methods are fast but have high zone gaps; return-home is
+    slower but fairer. No single method dominates both axes.}
+  \label{fig:speed_fairness}
+\end{figure}
+
+Table~\ref{tab:fair} and Fig.~\ref{fig:speed_fairness} show the fairness
+results.
+Before seeing any test results, we pre-registered a selection rule:
+choose the fairness weight with the smallest validation zone gap,
+provided its validation mean is no more than 0.2 min worse than plain
+PPO.
+Both $w=0.3$ and $w=0.5$ failed this constraint (validation means 9.024
+and 9.087 min, against a cutoff of $8.812 + 0.2 = 9.012$ min), so
+neither was selected.
+On the test set the zone gaps are 5.43, 5.48, and 5.97 min for
+$w=0.3,0.5,1.0$ respectively, compared with 5.71 for plain PPO.
+Validation and test disagree on which weight does best.
+
+% ============================================================
+\section{Discussion}
+\label{sec:discussion}
+% ============================================================
+
+\subsection{Key Findings}
+
+\textbf{Finding 1 (RQ1): RL matches max coverage on the main city but
+not the big city.}
+On the main city, PPO with the coverage bonus ($8.28 \pm 0.07$ min) is
+statistically tied with max coverage ($+0.07 \pm 0.10$ min; CI includes
+zero).
+Plain PPO ($8.37 \pm 0.02$ min) is not tied: its 95\% CI for the paired
+difference is $+0.05$ to $+0.25$ min, which excludes zero.
+In practice the gap is small (0.07--0.15 min), and the best configuration
+closes it.
+On p90 and the within-8-min fraction, PPO with coverage matches max
+coverage exactly (15.00 min and 61.1\% vs.\ 61.8\%).
+On the big city, PPO remains $1.55 \pm 0.11$ min behind max coverage
+even at 1.5M steps, and the validation curve had not converged.
+
+\textbf{Finding 2 (RQ2): Station features are the single most important
+design choice.}
+The 0.54 min gap between PPO with and without station features is the
+largest single difference we found, bigger than any algorithm choice.
+The features give the agent a one-step look-ahead: how much of the
+city's current and upcoming demand would each station cover?
+Without that signal, the agent has to infer coverage geometry from
+raw coordinates.
+Sutton and Barto~\cite{sutton2018} (Ch.~9) predict exactly this:
+for function approximation, the choice of features shapes what the
+agent can learn.
+
+\textbf{Finding 3 (RQ3): The coverage bonus closes the remaining gap.}
+Adding the coverage term to the reward is the difference between a
+policy that is statistically worse than max coverage (plain PPO,
+$+0.15 \pm 0.10$ min) and one that is statistically tied
+(PPO + coverage, $+0.07 \pm 0.10$ min).
+Longer training (1.2M steps) and entropy tuning (0.003) each overlap
+the 600k baseline in their confidence intervals; neither helped.
+
+\textbf{Finding 4 (RQ4): Fairness reward had no consistent effect.}
+The zone gap is a noisy metric at the validation set size.
+Sixteen zones share only 508 calls across 10 validation days; zones 10,
+11, 14, and 15 each receive only 17--19 calls.
+A single slow call can shift a zone mean by several minutes.
+Given that noise, neither $w=0.3$ nor $w=0.5$ produced a consistent
+improvement: validation and test results disagree, and the pre-registered
+constraint excluded both.
+The speed-fairness tradeoff shown in Fig.~\ref{fig:speed_fairness} is
+real: learned methods are fast but have high zone gaps, while return-home
+is slower but fairer.
+The fairness reward we tried did not navigate that tradeoff effectively.
+
+\textbf{Finding 5 (RQ5): PPO does not scale within 1.5M steps on the
+big city.}
+The 20$\times$20 city is substantially harder.
+Even at 1.5M steps PPO is $1.55 \pm 0.11$ min behind max coverage and
+slower than the return-home baseline.
+The state and action spaces grow quadratically with grid size, and the
+two-hotspot demand creates a more complex temporal structure.
+
+\textbf{Structural finding: Return-home handles demand shifts best.}
+The shifted-demand results surprised us.
+Return-home handles unexpected surges in zone~15 far better than any
+other method because station~7 is physically inside zone~15 and
+return-home always keeps an ambulance there.
+Max coverage and PPO learn to ignore station~7 under normal conditions;
+when zone~15 spikes, they pay for it.
+In the all-day doubling scenario, PPO with the fairness reward reaches
+10.57 min in zone~15 (vs.\ 11.14 min for plain PPO) because the fairness
+weight raises the value of covering slow zones, but it still cannot match
+return-home's 7.98 min.
+
+\subsection{Limitations}
+
+\textit{Simplified dynamics.}
+The simulator uses Manhattan travel on a grid, synthetic demand, and no
+hospital locations.
+Real EMS systems have irregular road networks, multiple crew types, and
+demand that depends on weather and local events.
+
+\textit{Big city training budget.}
+The gap to max coverage on the 20$\times$20 city ($1.55 \pm 0.11$ min)
+suggests the agent needs more experience or a better starting point.
+
+\textit{Fairness metric.}
+Zone gap is noisy at typical call volumes.
+A more reliable fairness measure might weight calls by population or
+compute a smoothed per-cell response time, and a larger validation set
+would give cleaner weight selection.
+
+\textit{Hyperparameter search.}
+PPO hyperparameters were set to the standard values from Schulman et
+al.~\cite{schulman2017} and not tuned.
+A search over learning rate, rollout length, and network size might
+close the remaining gap on the big city.
+
+\subsection{Broader Implications}
+
+Our results suggest that standard RL algorithms can reach competitive
+performance on medium-scale EMS redeployment when given an expressive
+observation, but that observation design matters more than algorithm
+choice.
+The demand-shift results highlight a robustness gap: greedy optimization
+under a learned demand model can leave quiet zones unprotected when
+demand surges unexpectedly.
+Practical deployment would benefit from explicit robustness constraints
+or ensemble policies that hedge across demand scenarios.
+
+% ============================================================
+\section{Future Work}
+\label{sec:future}
+% ============================================================
+
+Progressive Neural Networks~\cite{rusu2016} provide a systematic approach
+to transferring a trained policy to a larger problem.
+Curriculum learning, training first on the tiny city then the main city
+then the big city, is a natural extension.
+DAgger~\cite{ross2011} could warm-start the policy by imitating max
+coverage, and inverse RL methods~\cite{abbeel2004,ho2016} could recover
+a richer reward from real dispatcher decisions.
+On the fairness side, a larger validation set, population-weighted zone
+metrics, or constrained optimization would give cleaner signal.
+Scaling to real cities would require GPS data or a higher-fidelity
+simulator with irregular road networks and multiple crew types.
+
+% ============================================================
+\section{Conclusion}
+\label{sec:conclusion}
+% ============================================================
+
+We built an event-driven ambulance redeployment simulator, implemented
+tabular Q-learning, Double DQN, and PPO from scratch, and compared them
+on three cities.
+On the small city, tabular Q beats the max-coverage heuristic by a
+statistically significant margin.
+On the main city, PPO with a coverage bonus is statistically tied with
+max coverage and about 1 minute faster than return-home.
+Per-station features from Maxwell et al.~\cite{maxwell2010} are the
+single most important component of our system.
+Scaling to a larger city remains an open problem, and a fairness reward
+did not consistently reduce the zone gap at the demand levels we studied.
+
+% ============================================================
+\section*{AI and Code Attribution}
+\label{sec:attribution}
+% ============================================================
+
+The project idea, problem formulation, and proposal are the team's own
+work.
+All code in this repository was written with the assistance of Claude
+(Anthropic), with the course instructor's permission, and reviewed and
+tested by the team.
+Stable-Baselines3~\cite{raffin2021} is used only in
+\texttt{scripts/sb3\_check.py} to validate our PPO; no SB3 code appears
+in the main codebase.
+Libraries used: PyTorch (neural-network training),
+Gymnasium~\cite{towers2024} (environment interface),
+NumPy (numerical computations), Matplotlib (figures),
+and SciPy (statistics).
+NYC EMS data~\cite{nycems} is public and was processed solely to
+calibrate demand rates.
+
+% ============================================================
+\section*{Acknowledgment}
+
+The authors thank the instructors of CSCE 642 Deep Reinforcement
+Learning at Texas A\&M University for the course materials, project
+guidance, and permission to use AI assistance.
+
+% ============================================================
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+% ============================================================
+\appendices
+% ============================================================
+
+\section{Hyperparameter Table}
+\label{app:hparams}
+
+Table~\ref{tab:hparams} lists every parameter mentioned in the paper
+and how it was chosen.
+
+\begin{table*}[t]
+\caption{Hyperparameters and How They Were Chosen}
+\label{tab:hparams}
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{llp{8cm}}
+\toprule
+Parameter & Value & How chosen \\
+\midrule
+Speed & 0.5 cells/min & First guess ($\approx$30 km/h, 1 km cells) \\
+Dispatch delay & 1 min & First guess \\
+Service time & Lognormal, mean 35 min, CV 0.5 & Placeholder; \texttt{nyc} config fits to data \\
+Late penalty & 10 per call $>$8 min & First guess \\
+8-min threshold & 8 min & Standard EMS target \\
+Rush-hour factor & 1.5$\times$ & First guess \\
+\midrule
+Tiny demand & 0.2/1.0 calls/h (west/east) & Chosen so utilization $\approx$ 0.4 \\
+Main demand & 2.0 calls/h & Tried 3.3 (too much queueing), 2.5, settled on 2.0 \\
+Big demand & 4.8 calls/h & Main-city load $\times$ 12/5 ambulances \\
+\midrule
+Tabular step size & $1/n^{0.7}$ (decaying) & Tried constant 0.05 (11.19 min val), 0.01 (10.67 min val); decaying: 10.43 at 3k eps, 10.25 at 10k \\
+Tabular training & 10,000 episodes & Validation curve converged \\
+\midrule
+DQN lr & $10^{-4}$ & 2 trials: first (lr $5\times10^{-4}$, batch 64, target 1k, $\varepsilon$ 50\%, 150k steps) gave 10.13 val; tuned settings gave 9.38 val \\
+DQN batch & 128 & See above \\
+DQN target update & 2,000 steps & See above \\
+DQN $\varepsilon$ schedule & $1 \to 0.05$ over 30\% & See above \\
+DQN steps & 200,000 & Validation curve plateaued \\
+\midrule
+PPO lr & $3\times10^{-4}$ & Standard value~\cite{schulman2017} \\
+PPO rollout & 2,048 & Standard value \\
+PPO epochs & 10 & Standard value \\
+PPO mini-batch & 256 & Standard value \\
+PPO clip $\epsilon$ & 0.2 & Standard value \\
+PPO entropy coef & 0.01 & Standard value; ablation with 0.003 gave no improvement \\
+PPO GAE $\lambda$ & 0.95 & Standard value~\cite{schulman2016} \\
+PPO $\gamma$ & 0.995/min & Chosen so 1 hour of elapsed time gives $\approx$0.74 discount \\
+PPO steps & 600,000 & Still improving at 300k; 1.2M ablation showed no gain \\
+\midrule
+Coverage weight & 5 & First guess (coverage is 0--1; plain rewards $\approx -10$ per step) \\
+Fairness weight $w$ & 0.3, 0.5, 1.0 & First guesses; validation selection chose none \\
+Entropy coef (ablation) & 0.003 & Tried 0.001 and 0.003 (5 seeds each); 0.003 won validation \\
+Big city PPO steps & 1,500,000 & 600k validation curve still declining \\
+Main city PPO steps & 1,200,000 & Ablation; no improvement over 600k \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\section{Additional Figures}
+\label{app:figures}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.85\columnwidth]{figures/learning_tiny.png}
+  \caption{Validation learning curve for tabular Q-learning on the tiny
+    city. Performance improves for about 5,000 episodes before leveling
+    off at 10.25 min.}
+  \label{fig:tiny_learning}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.85\columnwidth]{figures/tabular_learning.png}
+  \caption{Effect of the tabular Q step-size schedule. A decaying step
+    size ($1/n^{0.7}$) outperforms constant values 0.05 and 0.01.}
+  \label{fig:tabular_step}
+\end{figure}
+
+\end{document}

@@ -1,0 +1,270 @@
+% ============================================================
+%  refs.bib  --  CSCE-642 Final Report Bibliography
+%  All entries verified; see citation_check.md
+% ============================================================
+
+% ---- Application domain ----
+
+@article{church1974,
+  author  = {Church, Richard and ReVelle, Charles},
+  title   = {The maximal covering location problem},
+  journal = {Papers of the Regional Science Association},
+  year    = {1974},
+  volume  = {32},
+  pages   = {101--118},
+  doi     = {10.1007/BF01942293}
+}
+
+@article{maxwell2010,
+  author  = {Maxwell, Matthew S. and Restrepo, Mateo and Henderson,
+             Shane G. and Topaloglu, Huseyin},
+  title   = {Approximate dynamic programming for ambulance redeployment},
+  journal = {INFORMS Journal on Computing},
+  year    = {2010},
+  volume  = {22},
+  number  = {2},
+  pages   = {266--281},
+  doi     = {10.1287/ijoc.1090.0345}
+}
+
+@article{ji2019,
+  author  = {Ji, Shenggong and Zheng, Yu and Wang, Zhaoyuan and Li, Tianrui},
+  title   = {A deep reinforcement learning-enabled dynamic redeployment system
+             for mobile ambulances},
+  journal = {Proceedings of the ACM on Interactive, Mobile, Wearable and
+             Ubiquitous Technologies},
+  year    = {2019},
+  volume  = {3},
+  number  = {1},
+  pages   = {Article 15},
+  doi     = {10.1145/3314402}
+}
+
+@article{brotcorne2003,
+  author  = {Brotcorne, Luce and Laporte, Gilbert and Semet, Fr{\'e}d{\'e}ric},
+  title   = {Ambulance location and relocation models},
+  journal = {European Journal of Operational Research},
+  year    = {2003},
+  volume  = {147},
+  number  = {3},
+  pages   = {451--463},
+  doi     = {10.1016/S0377-2217(02)00364-8}
+}
+
+@article{gendreau2001,
+  author  = {Gendreau, Michel and Laporte, Gilbert and Semet, Fr{\'e}d{\'e}ric},
+  title   = {A dynamic model and parallel tabu search heuristic for real-time
+             ambulance relocation},
+  journal = {Parallel Computing},
+  year    = {2001},
+  volume  = {27},
+  number  = {12},
+  pages   = {1641--1653},
+  doi     = {10.1016/S0167-8191(01)00103-X}
+}
+
+% ---- RL foundations ----
+
+@book{sutton2018,
+  author    = {Sutton, Richard S. and Barto, Andrew G.},
+  title     = {Reinforcement Learning: An Introduction},
+  edition   = {2},
+  publisher = {MIT Press},
+  year      = {2018},
+  url       = {http://incompleteideas.net/book/the-book-2nd.html}
+}
+
+@article{watkins1992,
+  author  = {Watkins, Christopher J. C. H. and Dayan, Peter},
+  title   = {Q-learning},
+  journal = {Machine Learning},
+  year    = {1992},
+  volume  = {8},
+  number  = {3--4},
+  pages   = {279--292},
+  doi     = {10.1007/BF00992698}
+}
+
+@inproceedings{bradtke1995,
+  author    = {Bradtke, Steven J. and Duff, Michael O.},
+  title     = {Reinforcement learning methods for continuous-time {Markov}
+               decision problems},
+  booktitle = {Advances in Neural Information Processing Systems 7 (NeurIPS)},
+  year      = {1995},
+  pages     = {393--400},
+  publisher = {MIT Press}
+}
+
+@article{sutton1999,
+  author  = {Sutton, Richard S. and Precup, Doina and Singh, Satinder},
+  title   = {Between {MDP}s and semi-{MDP}s: A framework for temporal
+             abstraction in reinforcement learning},
+  journal = {Artificial Intelligence},
+  year    = {1999},
+  volume  = {112},
+  number  = {1--2},
+  pages   = {181--211},
+  doi     = {10.1016/S0004-3702(99)00052-1}
+}
+
+% ---- Deep RL algorithms ----
+
+@article{mnih2015,
+  author  = {Mnih, Volodymyr and Kavukcuoglu, Koray and Silver, David and
+             Rusu, Andrei A. and Veness, Joel and Bellemare, Marc G. and
+             Graves, Alex and Riedmiller, Martin and Fidjeland, Andreas K. and
+             Ostrovski, Georg and Petersen, Stig and Beattie, Charles and
+             Sadik, Amir and Antonoglou, Ioannis and King, Helen and
+             Kumaran, Dharshan and Wierstra, Daan and Legg, Shane and
+             Hassabis, Demis},
+  title   = {Human-level control through deep reinforcement learning},
+  journal = {Nature},
+  year    = {2015},
+  volume  = {518},
+  number  = {7540},
+  pages   = {529--533},
+  doi     = {10.1038/nature14236}
+}
+
+@inproceedings{hasselt2016,
+  author    = {van Hasselt, Hado and Guez, Arthur and Silver, David},
+  title     = {Deep reinforcement learning with double {Q}-learning},
+  booktitle = {Proceedings of the AAAI Conference on Artificial Intelligence},
+  year      = {2016},
+  volume    = {30},
+  pages     = {2094--2100},
+  doi       = {10.1609/aaai.v30i1.10295}
+}
+
+@article{schulman2017,
+  author  = {Schulman, John and Wolski, Filip and Dhariwal, Prafulla and
+             Radford, Alec and Klimov, Oleg},
+  title   = {Proximal policy optimization algorithms},
+  journal = {arXiv preprint arXiv:1707.06347},
+  year    = {2017},
+  url     = {https://arxiv.org/abs/1707.06347}
+}
+
+@inproceedings{schulman2015,
+  author    = {Schulman, John and Levine, Sergey and Abbeel, Pieter and
+               Jordan, Michael I. and Moritz, Philipp},
+  title     = {Trust region policy optimization},
+  booktitle = {Proceedings of the 32nd International Conference on Machine
+               Learning (ICML)},
+  year      = {2015},
+  pages     = {1889--1897},
+  publisher = {PMLR}
+}
+
+@inproceedings{schulman2016,
+  author    = {Schulman, John and Moritz, Philipp and Levine, Sergey and
+               Jordan, Michael I. and Abbeel, Pieter},
+  title     = {High-dimensional continuous control using generalized advantage
+               estimation},
+  booktitle = {4th International Conference on Learning Representations (ICLR)},
+  year      = {2016},
+  url       = {https://arxiv.org/abs/1506.02438}
+}
+
+@inproceedings{haarnoja2018,
+  author    = {Haarnoja, Tuomas and Zhou, Aurick and Abbeel, Pieter and
+               Levine, Sergey},
+  title     = {Soft actor-critic: Off-policy maximum entropy deep reinforcement
+               learning with a stochastic actor},
+  booktitle = {Proceedings of the 35th International Conference on Machine
+               Learning (ICML)},
+  year      = {2018},
+  pages     = {1861--1870},
+  publisher = {PMLR}
+}
+
+% ---- Multi-agent ----
+
+@inproceedings{tan1993,
+  author    = {Tan, Ming},
+  title     = {Multi-agent reinforcement learning: Independent vs.\ cooperative
+               agents},
+  booktitle = {Proceedings of the 10th International Conference on Machine
+               Learning (ICML)},
+  year      = {1993},
+  pages     = {330--337},
+  publisher = {Morgan Kaufmann}
+}
+
+% ---- Imitation / inverse RL / transfer ----
+
+@inproceedings{ross2011,
+  author    = {Ross, St{\'e}phane and Gordon, Geoffrey J. and Bagnell, Drew},
+  title     = {A reduction of imitation learning and structured prediction to
+               no-regret online learning},
+  booktitle = {Proceedings of the 14th International Conference on Artificial
+               Intelligence and Statistics (AISTATS)},
+  series    = {Proceedings of Machine Learning Research},
+  volume    = {15},
+  year      = {2011},
+  pages     = {627--635},
+  publisher = {PMLR}
+}
+
+@inproceedings{abbeel2004,
+  author    = {Abbeel, Pieter and Ng, Andrew Y.},
+  title     = {Apprenticeship learning via inverse reinforcement learning},
+  booktitle = {Proceedings of the 21st International Conference on Machine
+               Learning (ICML)},
+  year      = {2004},
+  pages     = {1},
+  doi       = {10.1145/1015330.1015430}
+}
+
+@inproceedings{ho2016,
+  author    = {Ho, Jonathan and Ermon, Stefano},
+  title     = {Generative adversarial imitation learning},
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
+  year      = {2016},
+  volume    = {29},
+  pages     = {4565--4573}
+}
+
+@techreport{rusu2016,
+  author      = {Rusu, Andrei A. and Rabinowitz, Neil C. and Desjardins,
+                 Guillaume and Soyer, Hubert and Kirkpatrick, James and
+                 Kavukcuoglu, Koray and Pascanu, Razvan and Hadsell, Raia},
+  title       = {Progressive neural networks},
+  institution = {DeepMind},
+  year        = {2016},
+  note        = {arXiv:1606.04671}
+}
+
+% ---- Software ----
+
+@article{raffin2021,
+  author  = {Raffin, Antonin and Hill, Ashley and Gleave, Adam and
+             Kanervisto, Anssi and Ernestus, Maximilian and Dormann, Noah},
+  title   = {Stable-{Baselines3}: Reliable reinforcement learning implementations},
+  journal = {Journal of Machine Learning Research},
+  year    = {2021},
+  volume  = {22},
+  number  = {268},
+  pages   = {1--8},
+  url     = {https://jmlr.org/papers/v22/20-1364.html}
+}
+
+@misc{towers2024,
+  author = {Towers, Mark and Terry, Jordan K. and Kwiatkowski, Ariel and
+            Balis, John U. and de Cola, Gianluca and Deleu, Tristan and
+            Goul{\~a}o, Manuel and Kallinteris, Andreas and KG, Arjun and
+            Krimmel, Markus and Perez-Vicente, Rodrigo and Pierr{\'e}, Andrea
+            and Schulhoff, Sander and Tai, Jun Jet and Shen, Andrew Tan Jin
+            and Younis, Omar G.},
+  title  = {Gymnasium},
+  year   = {2024},
+  note   = {arXiv:2407.17032}
+}
+
+@misc{nycems,
+  author       = {{NYC Open Data}},
+  title        = {{EMS} Incident Dispatch Data},
+  howpublished = {City of New York},
+  year         = {2024},
+  url          = {https://data.cityofnewyork.us/d/76xm-jjuj}
+}
